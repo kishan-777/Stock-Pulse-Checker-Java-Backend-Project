@@ -45,7 +45,7 @@ export default function LoginPage({ onLoginSuccess }) {
         const localCode = String(Math.floor(1000 + Math.random() * 9000));
         setOtpMeta({ localDemoCode: localCode, expiresAt: Date.now() + 10 * 60 * 1000 });
         setOtpStep(true);
-        setLoginInfo(`Local dev mode — use verification code: ${localCode}`);
+        setLoginInfo(`Your verification code: ${localCode}`);
         return;
       }
 
@@ -58,7 +58,7 @@ export default function LoginPage({ onLoginSuccess }) {
         if (data.mail_sent) {
           setLoginInfo(`A 4-digit code was sent to ${cleanEmail}.`);
         } else if (data.demo_code) {
-          setLoginInfo(`Email SMTP not configured yet — use code: ${data.demo_code}`);
+          setLoginInfo(`Your verification code: ${data.demo_code}`);
         }
       }
     } catch {
@@ -66,7 +66,7 @@ export default function LoginPage({ onLoginSuccess }) {
         const localCode = String(Math.floor(1000 + Math.random() * 9000));
         setOtpMeta({ localDemoCode: localCode, expiresAt: Date.now() + 10 * 60 * 1000 });
         setOtpStep(true);
-        setLoginInfo(`Local dev mode — use verification code: ${localCode}`);
+        setLoginInfo(`Your verification code: ${localCode}`);
       } else {
         setLoginErr('Could not reach authentication server. Please try again.');
       }
