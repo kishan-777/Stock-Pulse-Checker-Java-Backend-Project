@@ -2,18 +2,29 @@
 // Seamlessly connects to Java Backend (http://localhost:8080/api)
 
 const API_BASE_URL = 'http://localhost:8080/api';
+const isLocalJavaEligible =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
 // Rich fallback dataset matching MySQL seed_data.sql so the UI is NEVER empty
 const FALLBACK_CATEGORIES = [
   { categoryId: 1, name: 'Electronics', description: 'Peripherals, gadgets and accessories' },
   { categoryId: 2, name: 'Stationery', description: 'Office supplies, notebooks and desk items' },
   { categoryId: 3, name: 'Groceries & Snacks', description: 'Packaged foods, tea and coffee' },
-  { categoryId: 4, name: 'Personal Care', description: 'Daily hygiene and wellness products' }
+  { categoryId: 4, name: 'Personal Care', description: 'Daily hygiene and wellness products' },
+  { categoryId: 5, name: 'Home & Kitchen', description: 'Appliances, bottles and daily utility' },
+  { categoryId: 6, name: 'Hardware & Networking', description: 'Routers, cables, SSDs and adapters' }
 ];
 
-const STORAGE_KEY_PRODUCTS = 'spc_products_catalog';
-const STORAGE_KEY_MOVEMENTS = 'spc_stock_movements';
-const STORAGE_KEY_SALES = 'spc_sales_records';
+let activeUserEmail = '';
+let activeUserName = '';
+
+function storageKey(suffix) {
+  if (activeUserEmail) {
+    return `spc_u_${activeUserEmail.toLowerCase()}_${suffix}`;
+  }
+  return `spc_${suffix}`;
+}
 
 const INITIAL_PRODUCTS = [
   { productId: 1, sku: 'ELEC-LOGI-M170', name: 'Logitech Wireless Mouse M170', categoryId: 1, categoryName: 'Electronics', unitPrice: 650.0, costPrice: 480.0, currentStock: 8, leadTimeDays: 4, safetyStock: 6, targetStockDays: 30 },
@@ -33,7 +44,19 @@ const INITIAL_PRODUCTS = [
   { productId: 15, sku: 'CARE-DETT-LIQ', name: 'Dettol Liquid Handwash Refill 750ml', categoryId: 4, categoryName: 'Personal Care', unitPrice: 115.0, costPrice: 88.0, currentStock: 15, leadTimeDays: 3, safetyStock: 6, targetStockDays: 30 },
   { productId: 16, sku: 'CARE-HIM-FW100', name: 'Himalaya Purifying Neem Face Wash 100ml', categoryId: 4, categoryName: 'Personal Care', unitPrice: 145.0, costPrice: 108.0, currentStock: 5, leadTimeDays: 4, safetyStock: 5, targetStockDays: 30 },
   { productId: 17, sku: 'CARE-COLG-MAX', name: 'Colgate MaxFresh Spicy Fresh Toothpaste 150g', categoryId: 4, categoryName: 'Personal Care', unitPrice: 110.0, costPrice: 82.0, currentStock: 28, leadTimeDays: 2, safetyStock: 8, targetStockDays: 25 },
-  { productId: 18, sku: 'CARE-NIV-CREAM', name: 'Nivea Soft Moisturizing Cream 100ml', categoryId: 4, categoryName: 'Personal Care', unitPrice: 195.0, costPrice: 148.0, currentStock: 6, leadTimeDays: 5, safetyStock: 5, targetStockDays: 30 }
+  { productId: 18, sku: 'CARE-NIV-CREAM', name: 'Nivea Soft Moisturizing Cream 100ml', categoryId: 4, categoryName: 'Personal Care', unitPrice: 195.0, costPrice: 148.0, currentStock: 6, leadTimeDays: 5, safetyStock: 5, targetStockDays: 30 },
+  { productId: 19, sku: 'HOME-MILT-FLSK', name: 'Milton Thermosteel Flask 1000ml', categoryId: 5, categoryName: 'Home & Kitchen', unitPrice: 899.0, costPrice: 640.0, currentStock: 19, leadTimeDays: 4, safetyStock: 6, targetStockDays: 30 },
+  { productId: 20, sku: 'HOME-PRES-KETL', name: 'Prestige Electric Kettle 1.5L Stainless Steel', categoryId: 5, categoryName: 'Home & Kitchen', unitPrice: 1150.0, costPrice: 820.0, currentStock: 4, leadTimeDays: 5, safetyStock: 5, targetStockDays: 25 },
+  { productId: 21, sku: 'HOME-WIPR-BULB', name: 'Wipro Smart LED Bulb 9W Wi-Fi', categoryId: 5, categoryName: 'Home & Kitchen', unitPrice: 549.0, costPrice: 360.0, currentStock: 26, leadTimeDays: 3, safetyStock: 8, targetStockDays: 30 },
+  { productId: 22, sku: 'HOME-SYSK-EXTN', name: 'Syska 4-Socket Surge Protector Extension 2m', categoryId: 5, categoryName: 'Home & Kitchen', unitPrice: 499.0, costPrice: 330.0, currentStock: 9, leadTimeDays: 3, safetyStock: 6, targetStockDays: 25 },
+  { productId: 23, sku: 'NETW-TPLK-AX12', name: 'TP-Link Archer C6 Gigabit Dual-Band Router', categoryId: 6, categoryName: 'Hardware & Networking', unitPrice: 2499.0, costPrice: 1850.0, currentStock: 7, leadTimeDays: 5, safetyStock: 4, targetStockDays: 25 },
+  { productId: 24, sku: 'NETW-CRUC-SSD5', name: 'Crucial BX500 500GB SATA 2.5-inch SSD', categoryId: 6, categoryName: 'Hardware & Networking', unitPrice: 2890.0, costPrice: 2250.0, currentStock: 3, leadTimeDays: 6, safetyStock: 5, targetStockDays: 30 },
+  { productId: 25, sku: 'NETW-UGRE-ETH2', name: 'UGREEN Cat-6 Gigabit Ethernet Patch Cable 3m', categoryId: 6, categoryName: 'Hardware & Networking', unitPrice: 349.0, costPrice: 210.0, currentStock: 34, leadTimeDays: 2, safetyStock: 10, targetStockDays: 30 },
+  { productId: 26, sku: 'ELEC-LOGI-K380', name: 'Logitech K380 Multi-Device Bluetooth Keyboard', categoryId: 1, categoryName: 'Electronics', unitPrice: 2795.0, costPrice: 2100.0, currentStock: 11, leadTimeDays: 4, safetyStock: 4, targetStockDays: 25 },
+  { productId: 27, sku: 'ELEC-ANKR-HUB4', name: 'Anker 4-Port Ultra-Slim USB 3.0 Data Hub', categoryId: 1, categoryName: 'Electronics', unitPrice: 999.0, costPrice: 680.0, currentStock: 16, leadTimeDays: 3, safetyStock: 5, targetStockDays: 30 },
+  { productId: 28, sku: 'STAT-CASI-FX99', name: 'Casio FX-991EX Scientific Calculator', categoryId: 2, categoryName: 'Stationery', unitPrice: 1295.0, costPrice: 980.0, currentStock: 5, leadTimeDays: 4, safetyStock: 5, targetStockDays: 25 },
+  { productId: 29, sku: 'GROC-MAGG-12PK', name: 'Maggi 2-Minute Noodles Masala (12-Pack)', categoryId: 3, categoryName: 'Groceries & Snacks', unitPrice: 168.0, costPrice: 135.0, currentStock: 42, leadTimeDays: 2, safetyStock: 12, targetStockDays: 20 },
+  { productId: 30, sku: 'CARE-DOVE-SOAP', name: 'Dove Cream Beauty Bathing Bar (Pack of 4)', categoryId: 4, categoryName: 'Personal Care', unitPrice: 299.0, costPrice: 220.0, currentStock: 14, leadTimeDays: 3, safetyStock: 6, targetStockDays: 25 }
 ];
 
 function loadFromStorage(key, fallback) {
@@ -53,35 +76,64 @@ function saveToStorage(key, data) {
   } catch (_) {}
 }
 
-let FALLBACK_PRODUCTS = loadFromStorage(STORAGE_KEY_PRODUCTS, [...INITIAL_PRODUCTS]);
-// Ensure initial persistence so changes sync across tabs & refreshes
-if (!localStorage.getItem(STORAGE_KEY_PRODUCTS)) {
-  saveToStorage(STORAGE_KEY_PRODUCTS, FALLBACK_PRODUCTS);
-}
-
-const persistProducts = () => saveToStorage(STORAGE_KEY_PRODUCTS, FALLBACK_PRODUCTS);
-
-let FALLBACK_MOVEMENTS = loadFromStorage(STORAGE_KEY_MOVEMENTS, [
+const INITIAL_MOVEMENTS = [
   { movementId: 1, productId: 1, productName: 'Logitech Wireless Mouse M170', sku: 'ELEC-LOGI-M170', movementType: 'IN', quantity: 20, reason: 'Supplier Shipment #PO-401', movementDate: new Date(Date.now() - 3600000 * 5).toISOString() },
   { movementId: 2, productId: 3, productName: 'boAt Bassheads 100 Wired Earphones', sku: 'ELEC-BOAT-EP100', movementType: 'OUT', quantity: 2, reason: 'Counter Sale INV-9281', movementDate: new Date(Date.now() - 3600000 * 12).toISOString() },
   { movementId: 3, productId: 5, productName: 'Adjustable Aluminum Laptop Stand', sku: 'ELEC-LAP-STAND', movementType: 'OUT', quantity: 1, reason: 'Customer Purchase INV-9280', movementDate: new Date(Date.now() - 3600000 * 24).toISOString() },
   { movementId: 4, productId: 6, productName: 'Classmate Spiral Notebook A4', sku: 'STAT-CLASS-A4', movementType: 'IN', quantity: 50, reason: 'Bulk Stock Inward', movementDate: new Date(Date.now() - 3600000 * 48).toISOString() },
-  { movementId: 5, productId: 14, productName: 'Amul 55% Dark Chocolate Bar', sku: 'GROC-AMUL-DRK', movementType: 'OUT', quantity: 5, reason: 'Store Counter Sale', movementDate: new Date(Date.now() - 3600000 * 60).toISOString() }
-]);
+  { movementId: 5, productId: 14, productName: 'Amul 55% Dark Chocolate Bar', sku: 'GROC-AMUL-DRK', movementType: 'OUT', quantity: 5, reason: 'Store Counter Sale', movementDate: new Date(Date.now() - 3600000 * 60).toISOString() },
+  { movementId: 6, productId: 19, productName: 'Milton Thermosteel Flask 1000ml', sku: 'HOME-MILT-FLSK', movementType: 'IN', quantity: 24, reason: 'Distributor Batch #PO-418', movementDate: new Date(Date.now() - 3600000 * 72).toISOString() },
+  { movementId: 7, productId: 24, productName: 'Crucial BX500 500GB SATA 2.5-inch SSD', sku: 'NETW-CRUC-SSD5', movementType: 'OUT', quantity: 3, reason: 'Corporate Order INV-2026-809', movementDate: new Date(Date.now() - 3600000 * 84).toISOString() },
+  { movementId: 8, productId: 23, productName: 'TP-Link Archer C6 Gigabit Dual-Band Router', sku: 'NETW-TPLK-AX12', movementType: 'IN', quantity: 10, reason: 'Hardware Restock #PO-422', movementDate: new Date(Date.now() - 3600000 * 96).toISOString() },
+  { movementId: 9, productId: 20, productName: 'Prestige Electric Kettle 1.5L Stainless Steel', sku: 'HOME-PRES-KETL', movementType: 'OUT', quantity: 2, reason: 'Damaged Box Write-off', movementDate: new Date(Date.now() - 3600000 * 110).toISOString() },
+  { movementId: 10, productId: 29, productName: 'Maggi 2-Minute Noodles Masala (12-Pack)', sku: 'GROC-MAGG-12PK', movementType: 'IN', quantity: 48, reason: 'FMCG Weekly Refill', movementDate: new Date(Date.now() - 3600000 * 120).toISOString() },
+  { movementId: 11, productId: 26, productName: 'Logitech K380 Multi-Device Bluetooth Keyboard', sku: 'ELEC-LOGI-K380', movementType: 'OUT', quantity: 2, reason: 'Counter Sale INV-2026-811', movementDate: new Date(Date.now() - 3600000 * 135).toISOString() },
+  { movementId: 12, productId: 28, productName: 'Casio FX-991EX Scientific Calculator', sku: 'STAT-CASI-FX99', movementType: 'OUT', quantity: 4, reason: 'University Bookstore Dispatch', movementDate: new Date(Date.now() - 3600000 * 150).toISOString() }
+];
 
-const persistMovements = () => saveToStorage(STORAGE_KEY_MOVEMENTS, FALLBACK_MOVEMENTS);
-
-let FALLBACK_SALES = loadFromStorage(STORAGE_KEY_SALES, [
+const INITIAL_SALES = [
   { saleId: 0, invoiceNo: 'INV-278166', saleDate: new Date().toISOString(), totalAmount: 650.0, customerName: 'Walk-in Customer', paymentMode: 'UPI', productName: 'Logitech Wireless Mouse M170', quantity: 1, unitPrice: 650.0, productId: 1, sku: 'ELEC-LOGI-M170', paymentStatus: 'PAID' },
-  { saleId: 1, invoiceNo: 'INV-2026-801', saleDate: new Date(Date.now() - 3600000 * 2).toISOString(), totalAmount: 1300.0, customerName: 'Rahul Sharma (9876543210)', paymentMode: 'UPI', productName: 'Logitech Wireless Mouse M170', quantity: 2, unitPrice: 650.0, paymentStatus: 'PAID' },
-  { saleId: 2, invoiceNo: 'INV-2026-802', saleDate: new Date(Date.now() - 3600000 * 8).toISOString(), totalAmount: 899.0, customerName: 'Priya Patel (9811223344)', paymentMode: 'Credit Card', productName: 'boAt Bassheads 100 Wired Earphones', quantity: 1, unitPrice: 899.0, paymentStatus: 'PAID' },
-  { saleId: 3, invoiceNo: 'INV-2026-803', saleDate: new Date(Date.now() - 3600000 * 20).toISOString(), totalAmount: 420.0, customerName: 'Amit Verma', paymentMode: 'Cash', productName: 'Classmate Spiral Notebook A4', quantity: 3, unitPrice: 140.0, paymentStatus: 'PENDING_CASH' },
-  { saleId: 4, invoiceNo: 'INV-2026-804', saleDate: new Date(Date.now() - 3600000 * 36).toISOString(), totalAmount: 1197.0, customerName: 'Sneha Joshi', paymentMode: 'UPI', productName: 'Braided Type-C Fast Charging Cable', quantity: 3, unitPrice: 399.0, paymentStatus: 'PAID' },
-  { saleId: 5, invoiceNo: 'INV-2026-805', saleDate: new Date(Date.now() - 3600000 * 48).toISOString(), totalAmount: 740.0, customerName: 'Vikas Singh', paymentMode: 'Cash', productName: 'Tata Tea Gold Premium Blend 250g', quantity: 2, unitPrice: 370.0, paymentStatus: 'PAID' },
-  { saleId: 6, invoiceNo: 'INV-2026-806', saleDate: new Date(Date.now() - 3600000 * 72).toISOString(), totalAmount: 2450.0, customerName: 'Karan Malhotra', paymentMode: 'UPI', productName: 'Adjustable Aluminum Laptop Stand', quantity: 1, unitPrice: 2450.0, paymentStatus: 'PAID' }
-]);
+  { saleId: 1, invoiceNo: 'INV-2026-801', saleDate: new Date(Date.now() - 3600000 * 2).toISOString(), totalAmount: 1300.0, customerName: 'Rahul Sharma (9876543210)', paymentMode: 'UPI', productName: 'Logitech Wireless Mouse M170', quantity: 2, unitPrice: 650.0, productId: 1, sku: 'ELEC-LOGI-M170', paymentStatus: 'PAID' },
+  { saleId: 2, invoiceNo: 'INV-2026-802', saleDate: new Date(Date.now() - 3600000 * 8).toISOString(), totalAmount: 399.0, customerName: 'Priya Patel (9811223344)', paymentMode: 'Credit Card', productName: 'boAt Bassheads 100 Wired Earphones', quantity: 1, unitPrice: 399.0, productId: 3, sku: 'ELEC-BOAT-EP100', paymentStatus: 'PAID' },
+  { saleId: 3, invoiceNo: 'INV-2026-803', saleDate: new Date(Date.now() - 3600000 * 20).toISOString(), totalAmount: 420.0, customerName: 'Amit Verma (9814098140)', paymentMode: 'Cash', productName: 'Classmate Spiral Notebook A4 (300 Pages)', quantity: 3, unitPrice: 140.0, productId: 6, sku: 'STAT-CLASS-A4', paymentStatus: 'PENDING_CASH' },
+  { saleId: 4, invoiceNo: 'INV-2026-804', saleDate: new Date(Date.now() - 3600000 * 36).toISOString(), totalAmount: 597.0, customerName: 'Sneha Joshi', paymentMode: 'UPI', productName: 'Braided Type-C Fast Charging Cable 1.5m', quantity: 3, unitPrice: 199.0, productId: 4, sku: 'ELEC-TYPEC-CBL', paymentStatus: 'PAID' },
+  { saleId: 5, invoiceNo: 'INV-2026-805', saleDate: new Date(Date.now() - 3600000 * 48).toISOString(), totalAmount: 320.0, customerName: 'Vikas Singh', paymentMode: 'Cash', productName: 'Tata Tea Gold Premium Blend 250g', quantity: 2, unitPrice: 160.0, productId: 12, sku: 'GROC-TATATEA-25', paymentStatus: 'PAID' },
+  { saleId: 6, invoiceNo: 'INV-2026-806', saleDate: new Date(Date.now() - 3600000 * 72).toISOString(), totalAmount: 899.0, customerName: 'Karan Malhotra', paymentMode: 'UPI', productName: 'Adjustable Aluminum Laptop Stand', quantity: 1, unitPrice: 899.0, productId: 5, sku: 'ELEC-LAP-STAND', paymentStatus: 'PAID' },
+  { saleId: 7, invoiceNo: 'INV-2026-807', saleDate: new Date(Date.now() - 3600000 * 80).toISOString(), totalAmount: 1798.0, customerName: 'Ananya Gupta (9988776655)', paymentMode: 'Cash', productName: 'Milton Thermosteel Flask 1000ml', quantity: 2, unitPrice: 899.0, productId: 19, sku: 'HOME-MILT-FLSK', paymentStatus: 'PENDING_CASH' },
+  { saleId: 8, invoiceNo: 'INV-2026-808', saleDate: new Date(Date.now() - 3600000 * 90).toISOString(), totalAmount: 2499.0, customerName: 'Rohan Mehta', paymentMode: 'UPI', productName: 'TP-Link Archer C6 Gigabit Dual-Band Router', quantity: 1, unitPrice: 2499.0, productId: 23, sku: 'NETW-TPLK-AX12', paymentStatus: 'PAID' },
+  { saleId: 9, invoiceNo: 'INV-2026-809', saleDate: new Date(Date.now() - 3600000 * 102).toISOString(), totalAmount: 8670.0, customerName: 'TechNova Solutions', paymentMode: 'Credit Card', productName: 'Crucial BX500 500GB SATA 2.5-inch SSD', quantity: 3, unitPrice: 2890.0, productId: 24, sku: 'NETW-CRUC-SSD5', paymentStatus: 'PAID' },
+  { saleId: 10, invoiceNo: 'INV-2026-810', saleDate: new Date(Date.now() - 3600000 * 114).toISOString(), totalAmount: 1150.0, customerName: 'Meera Nair (9871234560)', paymentMode: 'Cash', productName: 'Prestige Electric Kettle 1.5L Stainless Steel', quantity: 1, unitPrice: 1150.0, productId: 20, sku: 'HOME-PRES-KETL', paymentStatus: 'PENDING_CASH' },
+  { saleId: 11, invoiceNo: 'INV-2026-811', saleDate: new Date(Date.now() - 3600000 * 135).toISOString(), totalAmount: 5590.0, customerName: 'Arjun Kapoor', paymentMode: 'UPI', productName: 'Logitech K380 Multi-Device Bluetooth Keyboard', quantity: 2, unitPrice: 2795.0, productId: 26, sku: 'ELEC-LOGI-K380', paymentStatus: 'PAID' },
+  { saleId: 12, invoiceNo: 'INV-2026-812', saleDate: new Date(Date.now() - 3600000 * 144).toISOString(), totalAmount: 1098.0, customerName: 'Deepak Bansal', paymentMode: 'UPI', productName: 'Wipro Smart LED Bulb 9W Wi-Fi', quantity: 2, unitPrice: 549.0, productId: 21, sku: 'HOME-WIPR-BULB', paymentStatus: 'PAID' },
+  { saleId: 13, invoiceNo: 'INV-2026-813', saleDate: new Date(Date.now() - 3600000 * 150).toISOString(), totalAmount: 5180.0, customerName: 'Campus Stationery Hub', paymentMode: 'Credit Card', productName: 'Casio FX-991EX Scientific Calculator', quantity: 4, unitPrice: 1295.0, productId: 28, sku: 'STAT-CASI-FX99', paymentStatus: 'PAID' },
+  { saleId: 14, invoiceNo: 'INV-2026-814', saleDate: new Date(Date.now() - 3600000 * 165).toISOString(), totalAmount: 504.0, customerName: 'Neha Sharma', paymentMode: 'Cash', productName: 'Maggi 2-Minute Noodles Masala (12-Pack)', quantity: 3, unitPrice: 168.0, productId: 29, sku: 'GROC-MAGG-12PK', paymentStatus: 'PAID' }
+];
 
-const persistSales = () => saveToStorage(STORAGE_KEY_SALES, FALLBACK_SALES);
+let FALLBACK_PRODUCTS = loadFromStorage(storageKey('products_catalog'), JSON.parse(JSON.stringify(INITIAL_PRODUCTS)));
+let FALLBACK_MOVEMENTS = loadFromStorage(storageKey('stock_movements'), JSON.parse(JSON.stringify(INITIAL_MOVEMENTS)));
+let FALLBACK_SALES = loadFromStorage(storageKey('sales_records'), JSON.parse(JSON.stringify(INITIAL_SALES)));
+
+let cloudPushTimer = null;
+function scheduleCloudPush() {
+  if (!activeUserEmail || typeof window === 'undefined') return;
+  if (cloudPushTimer) clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(() => {
+    api.pushToCloud().catch(() => {});
+  }, 350);
+}
+
+const persistProducts = () => {
+  saveToStorage(storageKey('products_catalog'), FALLBACK_PRODUCTS);
+  scheduleCloudPush();
+};
+const persistMovements = () => {
+  saveToStorage(storageKey('stock_movements'), FALLBACK_MOVEMENTS);
+  scheduleCloudPush();
+};
+const persistSales = () => {
+  saveToStorage(storageKey('sales_records'), FALLBACK_SALES);
+  scheduleCloudPush();
+};
 
 function calculateFallbackPredictions() {
   return FALLBACK_PRODUCTS.map((p) => {
@@ -129,6 +181,10 @@ function calculateFallbackPredictions() {
  * Helper to fetch with timeout and standard JSON parsing
  */
 async function request(endpoint, options = {}) {
+  // Skip slow localhost:8080 probe when deployed on Vercel or non-localhost domains
+  if (!isLocalJavaEligible) {
+    throw new Error('Cloud sync mode active');
+  }
   const url = `${API_BASE_URL}${endpoint}`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 2500);
@@ -161,6 +217,75 @@ async function request(endpoint, options = {}) {
 }
 
 export const api = {
+  setActiveUser: (user) => {
+    activeUserEmail = user?.email ? String(user.email).trim().toLowerCase() : '';
+    activeUserName = user?.name ? String(user.name).trim() : '';
+    FALLBACK_PRODUCTS = loadFromStorage(storageKey('products_catalog'), JSON.parse(JSON.stringify(INITIAL_PRODUCTS)));
+    FALLBACK_MOVEMENTS = loadFromStorage(storageKey('stock_movements'), JSON.parse(JSON.stringify(INITIAL_MOVEMENTS)));
+    FALLBACK_SALES = loadFromStorage(storageKey('sales_records'), JSON.parse(JSON.stringify(INITIAL_SALES)));
+  },
+
+  syncFromCloud: async (user) => {
+    const email = user?.email ? String(user.email).trim().toLowerCase() : activeUserEmail;
+    if (!email) return { ok: false, synced: false };
+    try {
+      const res = await fetch(`/api/sync?email=${encodeURIComponent(email)}`);
+      if (!res.ok) return { ok: false, synced: false };
+      const data = await res.json();
+      if (!data.ok) return { ok: false, synced: false, error: data.error };
+
+      if (data.found) {
+        if (Array.isArray(data.products)) {
+          FALLBACK_PRODUCTS = data.products;
+          saveToStorage(storageKey('products_catalog'), FALLBACK_PRODUCTS);
+        }
+        if (Array.isArray(data.movements)) {
+          FALLBACK_MOVEMENTS = data.movements;
+          saveToStorage(storageKey('stock_movements'), FALLBACK_MOVEMENTS);
+        }
+        if (Array.isArray(data.sales)) {
+          FALLBACK_SALES = data.sales;
+          saveToStorage(storageKey('sales_records'), FALLBACK_SALES);
+        }
+        if (data.theme === 'light' || data.theme === 'dark') {
+          localStorage.setItem('spc-theme', data.theme);
+          document.documentElement.setAttribute('data-theme', data.theme);
+        }
+        window.dispatchEvent(new Event('spc-cloud-synced'));
+        return { ok: true, synced: true, found: true, updatedAt: data.updatedAt };
+      } else {
+        // First time this user signs in on cloud: initialize their MySQL record
+        await api.pushToCloud();
+        return { ok: true, synced: true, found: false };
+      }
+    } catch {
+      return { ok: false, synced: false };
+    }
+  },
+
+  pushToCloud: async () => {
+    if (!activeUserEmail) return { ok: false };
+    try {
+      const theme = localStorage.getItem('spc-theme') || 'dark';
+      const res = await fetch('/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: activeUserEmail,
+          name: activeUserName,
+          products: FALLBACK_PRODUCTS,
+          movements: FALLBACK_MOVEMENTS,
+          sales: FALLBACK_SALES,
+          theme,
+        }),
+      });
+      if (!res.ok) return { ok: false };
+      return await res.json();
+    } catch {
+      return { ok: false };
+    }
+  },
+
   // System Health
   checkHealth: async () => {
     try {
@@ -278,7 +403,7 @@ export const api = {
   },
 
   resetCatalogToDefaults: () => {
-    localStorage.removeItem(STORAGE_KEY_PRODUCTS);
+    localStorage.removeItem(storageKey('products_catalog'));
     FALLBACK_PRODUCTS = JSON.parse(JSON.stringify(INITIAL_PRODUCTS));
     persistProducts();
     return [...FALLBACK_PRODUCTS];
