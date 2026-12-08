@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { FiMaximize, FiMinimize, FiSun, FiMoon, FiMenu, FiCloud, FiLogOut } from 'react-icons/fi';
+import { FiMaximize, FiMinimize, FiSun, FiMoon, FiMenu, FiLogOut } from 'react-icons/fi';
 import { api } from '../services/api';
 
-export default function Header({ onMenuToggle = () => {}, syncing = false, onSyncNow = () => {}, user = null, onLogout = () => {} }) {
+export default function Header({ onMenuToggle = () => {}, user = null, onLogout = () => {} }) {
   const location = useLocation();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [theme, setTheme] = useState(() => {
@@ -79,17 +79,6 @@ export default function Header({ onMenuToggle = () => {}, syncing = false, onSyn
       </div>
 
       <div className="topbar-right">
-        {/* Cloud Sync Status Button */}
-        <button
-          type="button"
-          className={`btn-sync-pill ${syncing ? 'is-syncing' : ''}`}
-          onClick={onSyncNow}
-          title="Sync data across devices"
-        >
-          <FiCloud size={15} />
-          <span>{syncing ? 'Syncing...' : 'Synced'}</span>
-        </button>
-
         {/* Signed-in User / Logout Button */}
         {user && (
           <button

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FiMail, FiUser, FiKey, FiArrowRight, FiRefreshCw, FiCheckCircle, FiShield } from 'react-icons/fi';
+import { FiMail, FiUser, FiKey, FiArrowRight, FiRefreshCw, FiCheckCircle } from 'react-icons/fi';
 
 export default function LoginPage({ onLoginSuccess }) {
   const [loginName, setLoginName] = useState('');
@@ -184,11 +184,6 @@ export default function LoginPage({ onLoginSuccess }) {
                 </>
               )}
             </button>
-
-            <div className="login-sync-note">
-              <FiShield size={14} />
-              <span>Sign in with the same email on any device to sync your catalog, sales &amp; feed.</span>
-            </div>
           </form>
         ) : (
           /* Step 2: 4-Digit OTP Verification */
