@@ -136,7 +136,7 @@ export default function LoginPage({ onLoginSuccess }) {
           </div>
           <h1 className="login-brand-title">StockPulse Checker</h1>
           <p className="login-brand-subtitle">
-            Smart Inventory Demand Predictor &bull; Cross-Device Cloud Sync
+            Smart Inventory Demand Predictor
           </p>
         </div>
 
